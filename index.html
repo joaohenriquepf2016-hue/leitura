@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão Escolar - Acompanhamento de Leitura</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDK para sincronização em tempo real -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: '#0a3291',
+                        'primary-light': '#d9e7ff',
+                        success: '#00796b',
+                        danger: '#d32f2f',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gray-100 border-r border-gray-200 flex flex-col flex-shrink-0">
+        <div class="p-5 flex items-center gap-3 border-b border-gray-200">
+            <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center text-white">
+                <i class="ph-fill ph-graduation-cap text-2xl"></i>
+            </div>
+            <div>
+                <div class="font-bold text-primary text-lg leading-tight">Gestão</div>
+                <div class="font-bold text-primary text-lg leading-tight">Escolar</div>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+            <div class="px-3 mb-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Turmas</div>
+            <button onclick="render('4a')" id="nav-4a" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-gray-600 hover:bg-gray-200">
+                <i class="ph ph-graduation-cap text-lg"></i> 4º Ano A
+            </button>
+            <button onclick="render('4b')" id="nav-4b" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-gray-600 hover:bg-gray-200">
+                <i class="ph ph-graduation-cap text-lg"></i> 4º Ano B
+            </button>
+            <button onclick="render('5a')" id="nav-5a" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-gray-600 hover:bg-gray-200">
+                <i class="ph ph-graduation-cap text-lg"></i> 5º Ano A
+            </button>
+            <button onclick="render('5b')" id="nav-5b" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-gray-600 hover:bg-gray-200">
+                <i class="ph ph-graduation-cap text-lg"></i> 5º Ano B
+            </button>
+
+            <div class="mt-8 px-3 mb-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ferramentas</div>
+            <button class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-200 transition-colors">
+                <i class="ph ph-clock-counter-clockwise text-lg"></i> Histórico
+            </button>
+            <button class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-200 transition-colors">
+                <i class="ph ph-gear text-lg"></i> Configurações
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-gray-200">
+            <button class="w-full bg-primary hover:bg-blue-900 text-white font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors shadow-md">
+                <i class="ph-bold ph-plus"></i> Nova Avaliação
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 flex-shrink-0">
+            <div class="flex items-center gap-6">
+                <div>
+                    <h1 class="text-lg font-bold text-primary">EMEF ANTÔNIO BARROSO BRAGA</h1>
+                    <div class="flex gap-4 mt-1">
+                        <span class="text-sm font-semibold text-primary border-b-2 border-primary pb-1">Leitura</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="relative">
+                    <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" placeholder="Buscar aluno..." class="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary w-64 transition-all">
+                </div>
+                <button class="p-2 text-gray-500 hover:text-primary hover:bg-gray-100 rounded-full transition-colors"><i class="ph ph-bell text-xl"></i></button>
+                <button class="p-2 text-gray-500 hover:text-primary hover:bg-gray-100 rounded-full transition-colors"><i class="ph ph-gear text-xl"></i></button>
+                <div class="w-9 h-9 rounded-full bg-primary-light flex items-center justify-center text-primary font-bold text-sm cursor-pointer hover:bg-blue-200 transition-colors">U</div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="text-sm text-gray-500 mb-1">Turmas / <span id="current-class-name" class="font-medium text-gray-700">4º Ano A</span></div>
+                    <h2 class="text-2xl font-bold text-primary">Acompanhamento de Leitura</h2>
+                    <p class="text-sm text-gray-500 mt-1">Monitoramento individual de fluência e proficiência leitora.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-2 shadow-sm">
+                        <i class="ph ph-download-simple"></i> Exportar Relatório
+                    </button>
+                    <button class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-blue-900 transition-colors flex items-center gap-2 shadow-sm">
+                        <i class="ph ph-calendar"></i> Próxima Avaliação
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+                    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Total de Alunos</div>
+                    <div class="text-3xl font-bold text-primary mt-2" id="kpi-total">0</div>
+                </div>
+                <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+                    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Com Fluência</div>
+                    <div class="text-3xl font-bold text-success mt-2">
+                        <span id="kpi-fluencia">0</span>
+                        <span id="kpi-fluencia-pct" class="text-sm font-normal text-gray-500 ml-1">(0%)</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+                    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Não Leitores</div>
+                    <div class="text-3xl font-bold text-danger mt-2">
+                        <span id="kpi-nao">00</span>
+                        <span id="kpi-nao-pct" class="text-sm font-normal text-gray-500 ml-1">(0%)</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+                    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide" id="kpi-meta-label">Meta Bimestre</div>
+                    <div class="text-3xl font-bold text-primary mt-2" id="kpi-meta">0%</div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <h3 class="text-lg font-bold text-primary">Lista de Alunos</h3>
+                    <div class="flex items-center gap-3">
+                        <button onclick="openAddModal()" class="px-3 py-1.5 bg-primary text-white rounded-md text-sm font-medium hover:bg-blue-900 transition-colors flex items-center gap-2 shadow-sm">
+                            <i class="ph ph-plus"></i> Adicionar Aluno
+                        </button>
+                        <button class="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-2">
+                            <i class="ph ph-funnel"></i> Filtrar por Nível
+                        </button>
+                        <button class="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-2">
+                            <i class="ph ph-arrows-down-up"></i> Ordenar por: Nome (A-Z)
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">Nº</th>
+                                <th class="px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">Aluno</th>
+                                <th class="px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">Nível de Leitura Atual</th>
+                                <th class="px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">Última Alteração</th>
+                                <th class="px-6 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-tbody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+
+                <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+                    <span id="pagination-text" class="text-sm text-gray-600">Exibindo 0 alunos</span>
+                    <div class="flex items-center gap-1">
+                        <button class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-100 disabled:opacity-50"><i class="ph ph-caret-left"></i></button>
+                        <button class="w-8 h-8 flex items-center justify-center rounded-md bg-primary text-white font-medium text-sm">1</button>
+                        <button class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 font-medium text-sm">2</button>
+                        <button class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 font-medium text-sm">3</button>
+                        <button class="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-100"><i class="ph ph-caret-right"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-5 flex gap-4">
+                    <div class="bg-blue-100 text-primary rounded-full w-10 h-10 flex items-center justify-center flex-shrink-0"><i class="ph-fill ph-info text-xl"></i></div>
+                    <div>
+                        <h4 class="font-bold text-primary text-sm mb-1.5">Critérios de Avaliação</h4>
+                        <p class="text-sm text-gray-600 leading-relaxed">Os níveis de leitura seguem as diretrizes da BNCC. As atualizações devem ser registradas bimestralmente ou mediante mudança significativa no desempenho do aluno.</p>
+                    </div>
+                </div>
+                <div class="bg-teal-50 border border-teal-100 rounded-lg p-5 flex gap-4">
+                    <div class="bg-teal-100 text-teal-700 rounded-full w-10 h-10 flex items-center justify-center flex-shrink-0"><i class="ph-fill ph-lightbulb text-xl"></i></div>
+                    <div>
+                        <h4 class="font-bold text-primary text-sm mb-1.5">Dica do Sistema</h4>
+                        <p class="text-sm text-gray-600 leading-relaxed">Clique no ícone de histórico ao lado do nome do aluno para visualizar a evolução temporal e gerar gráficos para as reuniões de pais e mestres.</p>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="text-center text-xs text-gray-400 py-4 mt-4">
+                © 2024 EMEF ANTÔNIO BARROSO BRAGA - Sistema de Monitoramento de Aprendizagem
+            </footer>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div id="studentModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-4 transform transition-all">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="modalTitle" class="text-xl font-bold text-primary">Adicionar Aluno</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <form id="studentForm" class="space-y-4">
+                <input type="hidden" id="studentIndex" value="-1">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nome do Aluno</label>
+                    <input type="text" id="studentName" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none uppercase" placeholder="Ex: JOÃO DA SILVA">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nível de Leitura</label>
+                    <select id="studentLevel" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-white">
+                        <option>LÊ TEXTOS COM FLUÊNCIA</option>
+                        <option>LÊ TEXTOS SEM FLUÊNCIA</option>
+                        <option>LÊ FRASES</option>
+                        <option>LÊ PALAVRAS</option>
+                        <option>RECONHECE TODAS AS LETRAS DO ALFABETO</option>
+                        <option>NÃO LEITOR</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 font-medium transition-colors">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-primary text-white rounded-md hover:bg-blue-900 font-medium transition-colors shadow-sm">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // CONFIGURAÇÃO DO FIREBASE PARA SINCRONIZAÇÃO EM TEMPO REAL
+        // Para que as alterações sejam vistas por outros usuários, crie um 
+        // projeto gratuito no Firebase e substitua os valores abaixo.
+        // =====================================================================
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY_AQUI",
+            authDomain: "SEU_PROJETO.firebaseapp.com",
+            databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
+            projectId: "SEU_PROJETO",
+            storageBucket: "SEU_PROJETO.appspot.com",
+            messagingSenderId: "SEU_SENDER_ID",
+            appId: "SEU_APP_ID"
+        };
+
+        let db = null;
+        let isFirebaseActive = false;
+
+        try {
+            if (firebaseConfig.apiKey !== "SUA_API_KEY_AQUI") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+                isFirebaseActive = true;
+                console.log("✅ Sincronização em tempo real ativada via Firebase.");
+            } else {
+                console.warn("⚠️ Firebase não configurado. O aplicativo está rodando no modo local (as alterações não serão compartilhadas entre usuários).");
+            }
+        } catch (e) {
+            console.error("Erro ao inicializar Firebase:", e);
+        }
+
+        const STORAGE_KEY = 'gestao_escolar_data_v4';
+        const colors = ['bg-blue-100 text-blue-800', 'bg-purple-100 text-purple-800', 'bg-teal-100 text-teal-800', 'bg-pink-100 text-pink-800', 'bg-indigo-100 text-indigo-800', 'bg-emerald-100 text-emerald-800', 'bg-sky-100 text-sky-800', 'bg-gray-100 text-gray-800'];
+
+        const defaultData = {
+            '4a': { name: '4º Ano A', meta: { value: '75%', label: 'Meta Bimestre' }, students: [
+                { id: '01', initials: 'AC', name: 'ADRIANA COSTA FERREIRA', level: 'LÊ TEXTOS COM FLUÊNCIA', date: '15/05/2024', color: 'bg-blue-100 text-blue-800' },
+                { id: '02', initials: 'BS', name: 'BRUNO SILVA SANTOS', level: 'LÊ FRASES', date: '10/04/2024', color: 'bg-sky-100 text-sky-800' },
+                { id: '03', initials: 'DM', name: 'DANIELA MENDES ROCHA', level: 'LÊ PALAVRAS', date: '02/06/2024', color: 'bg-teal-100 text-teal-800' },
+                { id: '04', initials: 'EJ', name: 'ENZO JARDIM OLIVEIRA', level: 'NÃO LEITOR', date: '15/02/2024', color: 'bg-pink-100 text-pink-800' },
+                { id: '05', initials: 'FP', name: 'FERNANDA PAIVA LUCCA', level: 'LÊ TEXTOS SEM FLUÊNCIA', date: '28/05/2024', color: 'bg-gray-100 text-gray-800' }
+            ]},
+            '4b': { name: '4º Ano B', meta: { value: '+12%', label: 'Evolução Mês', isTrend: true }, students: [
+                { id: '01', initials: 'AA', name: 'ANA ALICE SILVA', level: 'LÊ TEXTOS COM FLUÊNCIA', date: '15/05/2024', color: 'bg-blue-100 text-blue-800' },
+                { id: '02', initials: 'BS', name: 'BRUNO SANTOS', level: 'LÊ PALAVRAS', date: '10/05/2024', color: 'bg-purple-100 text-purple-800' },
+                { id: '03', initials: 'CP', name: 'CARLA PEREIRA', level: 'NÃO LEITOR', date: '12/05/2024', color: 'bg-emerald-100 text-emerald-800' },
+                { id: '04', initials: 'DM', name: 'DANIEL MENDES', level: 'LÊ TEXTOS SEM FLUÊNCIA', date: '20/05/2024', color: 'bg-indigo-100 text-indigo-800' }
+            ]},
+            '5a': { name: '5º Ano A', meta: { value: '+15%', label: 'Evolução Mês', isTrend: true }, students: [
+                { id: '01', initials: 'AB', name: 'ALUNO B', level: 'NÃO LEITOR', date: '15/05/2024', color: 'bg-purple-100 text-purple-800' },
+                { id: '02', initials: 'BF', name: 'ALUNO F', level: 'NÃO LEITOR', date: '10/05/2024', color: 'bg-blue-100 text-blue-800' },
+                { id: '03', initials: 'CS', name: 'ALUNO S', level: 'NÃO LEITOR', date: '12/05/2024', color: 'bg-indigo-100 text-indigo-800' },
+                { id: '04', initials: 'DL', name: 'ALUNO L', level: 'NÃO LEITOR', date: '20/05/2024', color: 'bg-teal-100 text-teal-800' },
+                { id: '05', initials: 'EN', name: 'ALUNO N', level: 'NÃO LEITOR', date: '20/05/2024', color: 'bg-sky-100 text-sky-800' }
+            ]},
+            '5b': { name: '5º Ano B', meta: { value: '+10%', label: 'Evolução Mês', isTrend: true }, students: [
+                { id: '01', initials: 'AB', name: 'ADRIANO BARBOSA', level: 'LÊ TEXTOS COM FLUÊNCIA', date: '24/10/2024', color: 'bg-purple-100 text-purple-800' },
+                { id: '02', initials: 'BS', name: 'BEATRIZ SOUZA', level: 'LÊ PALAVRAS', date: '24/10/2024', color: 'bg-blue-100 text-blue-800' },
+                { id: '03', initials: 'CM', name: 'CARLOS MACHADO', level: 'NÃO LEITOR', date: '24/10/2024', color: 'bg-teal-100 text-teal-800' },
+                { id: '04', initials: 'DL', name: 'DANIELA LIMA', level: 'LÊ FRASES', date: '24/10/2024', color: 'bg-indigo-100 text-indigo-800' },
+                { id: '05', initials: 'ER', name: 'EDUARDO ROCHA', level: 'RECONHECE TODAS AS LETRAS DO ALFABETO', date: '24/10/2024', color: 'bg-gray-100 text-gray-800' }
+            ]}
+        };
+
+        let appData = {};
+        let currentClass = '4a';
+
+        function initApp() {
+            if (isFirebaseActive && db) {
+                db.ref('classes').on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        appData = data;
+                    } else {
+                        db.ref('classes').set(defaultData);
+                        appData = JSON.parse(JSON.stringify(defaultData));
+                    }
+                    render(currentClass);
+                });
+            } else {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                appData = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(defaultData));
+                render(currentClass);
+            }
+        }
+
+        function saveData() {
+            if (isFirebaseActive && db) {
+                db.ref('classes').set(appData); // Dispara atualização em tempo real para todos os usuários
+            } else {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                render(currentClass);
+            }
+        }
+
+        function getInitials(name) {
+            const parts = name.trim().split(/\s+/);
+            return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : name.substring(0, 2).toUpperCase();
+        }
+
+        function getRandomColor() {
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        function calculateKPIs(students) {
+            const total = students.length;
+            const fluencia = students.filter(s => s.level === 'LÊ TEXTOS COM FLUÊNCIA' || s.level === 'LÊ TEXTOS SEM FLUÊNCIA').length;
+            const naoLeitores = students.filter(s => s.level === 'NÃO LEITOR').length;
+            return {
+                total,
+                fluencia: { value: fluencia, pct: total > 0 ? Math.round((fluencia / total) * 100) + '%' : '0%' },
+                naoLeitores: { value: String(naoLeitores).padStart(2, '0'), pct: total > 0 ? Math.round((naoLeitores / total) * 100) + '%' : '0%' }
+            };
+        }
+
+        function render(classId) {
+            if (classId) currentClass = classId;
+            const data = appData[currentClass];
+            if (!data) return;
+
+            document.querySelectorAll('.sidebar-item').forEach(el => {
+                el.classList.remove('bg-primary-light', 'text-primary', 'font-semibold');
+                el.classList.add('text-gray-600', 'hover:bg-gray-200');
+            });
+            const activeItem = document.getElementById(`nav-${currentClass}`);
+            if (activeItem) {
+                activeItem.classList.add('bg-primary-light', 'text-primary', 'font-semibold');
+                activeItem.classList.remove('text-gray-600', 'hover:bg-gray-200');
+            }
+
+            document.getElementById('current-class-name').textContent = data.name;
+            const kpis = calculateKPIs(data.students);
+            document.getElementById('kpi-total').textContent = kpis.total;
+            document.getElementById('kpi-fluencia').textContent = kpis.fluencia.value;
+            document.getElementById('kpi-fluencia-pct').textContent = `(${kpis.fluencia.pct})`;
+            document.getElementById('kpi-nao').textContent = kpis.naoLeitores.value;
+            document.getElementById('kpi-nao-pct').textContent = `(${kpis.naoLeitores.pct})`;
+            
+            const metaEl = document.getElementById('kpi-meta');
+            document.getElementById('kpi-meta-label').textContent = data.meta.label;
+            if (data.meta.isTrend) {
+                metaEl.className = 'text-3xl font-bold text-success mt-2';
+                metaEl.innerHTML = `<span class="mr-1">↗</span>${data.meta.value}`;
+            } else {
+                metaEl.className = 'text-3xl font-bold text-primary mt-2';
+                metaEl.textContent = data.meta.value;
+            }
+
+            const tbody = document.getElementById('students-tbody');
+            tbody.innerHTML = '';
+            
+            if (data.students.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Nenhum aluno cadastrado nesta turma.</td></tr>`;
+            } else {
+                data.students.forEach((student, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-sm text-gray-600 font-medium">${student.id}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-full ${student.color} flex items-center justify-center text-xs font-bold shadow-sm">${student.initials}</div>
+                                <div class="flex items-center gap-2">
+                                    <div>
+                                        <div class="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                            ${student.name}
+                                            <button onclick="openEditModal(${index})" class="text-gray-400 hover:text-primary transition-colors" title="Editar aluno"><i class="ph ph-pencil-simple text-sm"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <select onchange="updateLevel(${index}, this.value)" class="w-full max-w-xs text-sm border border-gray-300 rounded-md py-1.5 px-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer text-gray-700">
+                                <option ${student.level === 'LÊ TEXTOS COM FLUÊNCIA' ? 'selected' : ''}>LÊ TEXTOS COM FLUÊNCIA</option>
+                                <option ${student.level === 'LÊ TEXTOS SEM FLUÊNCIA' ? 'selected' : ''}>LÊ TEXTOS SEM FLUÊNCIA</option>
+                                <option ${student.level === 'LÊ FRASES' ? 'selected' : ''}>LÊ FRASES</option>
+                                <option ${student.level === 'LÊ PALAVRAS' ? 'selected' : ''}>LÊ PALAVRAS</option>
+                                <option ${student.level === 'RECONHECE TODAS AS LETRAS DO ALFABETO' ? 'selected' : ''}>RECONHECE TODAS AS LETRAS DO ALFABETO</option>
+                                <option ${student.level === 'NÃO LEITOR' ? 'selected' : ''}>NÃO LEITOR</option>
+                            </select>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${student.date}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-2">
+                                <button class="text-gray-400 hover:text-primary transition-colors p-1 rounded-full hover:bg-gray-100" title="Ver histórico"><i class="ph ph-clock-counter-clockwise text-xl"></i></button>
+                                <button onclick="deleteStudent(${index})" class="text-gray-400 hover:text-red-600 transition-colors p-1 rounded-full hover:bg-red-50" title="Excluir aluno"><i class="ph ph-trash text-xl"></i></button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            document.getElementById('pagination-text').textContent = `Exibindo ${data.students.length} alunos`;
+        }
+
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent = 'Adicionar Aluno';
+            document.getElementById('studentIndex').value = '-1';
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentLevel').value = 'NÃO LEITOR';
+            document.getElementById('studentModal').classList.remove('hidden');
+            document.getElementById('studentModal').classList.add('flex');
+        }
+
+        function openEditModal(index) {
+            const student = appData[currentClass].students[index];
+            document.getElementById('modalTitle').textContent = 'Editar Aluno';
+            document.getElementById('studentIndex').value = index;
+            document.getElementById('studentName').value = student.name;
+            document.getElementById('studentLevel').value = student.level;
+            document.getElementById('studentModal').classList.remove('hidden');
+            document.getElementById('studentModal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('studentModal').classList.add('hidden');
+            document.getElementById('studentModal').classList.remove('flex');
+        }
+
+        document.getElementById('studentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const index = parseInt(document.getElementById('studentIndex').value);
+            const name = document.getElementById('studentName').value.toUpperCase().trim();
+            const level = document.getElementById('studentLevel').value;
+            const today = new Date().toLocaleDateString('pt-BR');
+
+            if (index === -1) {
+                const newId = String(appData[currentClass].students.length + 1).padStart(2, '0');
+                appData[currentClass].students.push({ id: newId, initials: getInitials(name), name, level, date: today, color: getRandomColor() });
+            } else {
+                appData[currentClass].students[index].name = name;
+                appData[currentClass].students[index].initials = getInitials(name);
+                appData[currentClass].students[index].level = level;
+                appData[currentClass].students[index].date = today;
+            }
+            saveData();
+            closeModal();
+        });
+
+        function updateLevel(index, newLevel) {
+            appData[currentClass].students[index].level = newLevel;
+            appData[currentClass].students[index].date = new Date().toLocaleDateString('pt-BR');
+            saveData();
+        }
+
+        function deleteStudent(index) {
+            if (confirm('Tem certeza que deseja excluir este aluno? Esta ação não pode ser desfeita e será sincronizada com todos os usuários.')) {
+                try {
+                    appData[currentClass].students.splice(index, 1);
+                    appData[currentClass].students.forEach((s, i) => { s.id = String(i + 1).padStart(2, '0'); });
+                    saveData(); // Isso atualiza o Firebase e todos os clientes conectados receberão a mudança instantaneamente
+                } catch (error) {
+                    console.error("Erro ao excluir aluno:", error);
+                    alert("Ocorreu um erro ao excluir o aluno.");
+                }
+            }
+        }
+
+        document.getElementById('studentModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Inicializa o aplicativo
+        initApp();
+    </script>
+</body>
+</html>
